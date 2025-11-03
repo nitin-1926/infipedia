@@ -1,0 +1,138 @@
+import { GoogleGenAI } from '@google/genai';
+import { NextRequest } from 'next/server';
+
+const TEXT_MODEL_NAME = 'gemini-2.5-flash-lite';
+
+export async function GET(request: NextRequest) {
+	if (!process.env.GEMINI_API_KEY) {
+		return new Response(JSON.stringify({ error: 'GEMINI_API_KEY environment variable is not configured.' }), {
+			status: 500,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	}
+
+	const searchParams = request.nextUrl.searchParams;
+	const topic = searchParams.get('topic');
+
+	if (!topic) {
+		return new Response(JSON.stringify({ error: 'Topic parameter is required.' }), {
+			status: 400,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	}
+
+	const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+	const prompt = `Provide a concise, single-paragraph encyclopedia-style definition for the term: "${topic}". Be informative and neutral. Do not use markdown, titles, or any special formatting. Respond with only the text of the definition itself.`;
+
+	/**
+	 * Extracts a user-friendly error message from the error object.
+	 */
+	const extractErrorMessage = (error: unknown): string => {
+		if (error instanceof Error) {
+			// Try to parse JSON error details from the message
+			try {
+				const jsonMatch = error.message.match(/\{[\s\S]*\}/);
+				if (jsonMatch) {
+					const errorData = JSON.parse(jsonMatch[0]);
+					if (errorData.error?.message) {
+						return errorData.error.message;
+					}
+					if (errorData.error?.code === 503 || errorData.error?.status === 'UNAVAILABLE') {
+						return 'The model is currently overloaded. Please try again in a few moments.';
+					}
+				}
+			} catch {
+				// If parsing fails, fall through to default error message
+			}
+			return error.message;
+		}
+		return 'An unknown error occurred.';
+	};
+
+	/**
+	 * Checks if an error is retryable (503, 429, or network errors).
+	 */
+	const isRetryableError = (error: unknown): boolean => {
+		if (error instanceof Error) {
+			const message = error.message.toLowerCase();
+			return (
+				message.includes('503') ||
+				message.includes('unavailable') ||
+				message.includes('429') ||
+				message.includes('rate limit') ||
+				message.includes('overloaded')
+			);
+		}
+		return false;
+	};
+
+	const maxRetries = 3;
+	let lastError: unknown = null;
+
+	for (let attempt = 1; attempt <= maxRetries; attempt++) {
+		try {
+			const response = await ai.models.generateContentStream({
+				model: TEXT_MODEL_NAME,
+				contents: prompt,
+				config: {
+					thinkingConfig: { thinkingBudget: 0 },
+				},
+			});
+
+			const encoder = new TextEncoder();
+			const stream = new ReadableStream({
+				async start(controller) {
+					try {
+						for await (const chunk of response) {
+							if (chunk.text) {
+								controller.enqueue(encoder.encode(chunk.text));
+							}
+						}
+						controller.close();
+					} catch (error) {
+						console.error('Error streaming from Gemini:', error);
+						const errorMessage = extractErrorMessage(error);
+						controller.enqueue(
+							encoder.encode(`Error: Could not generate content for "${topic}". ${errorMessage}`),
+						);
+						controller.close();
+					}
+				},
+			});
+
+			return new Response(stream, {
+				headers: {
+					'Content-Type': 'text/plain; charset=utf-8',
+					'Cache-Control': 'no-cache',
+					Connection: 'keep-alive',
+				},
+			});
+		} catch (error) {
+			lastError = error;
+			console.error(`Error in stream-definition route (attempt ${attempt}/${maxRetries}):`, error);
+
+			// If this is the last attempt or error is not retryable, return error response
+			if (attempt === maxRetries || !isRetryableError(error)) {
+				const errorMessage = extractErrorMessage(error);
+				return new Response(
+					JSON.stringify({ error: `Could not generate content for "${topic}". ${errorMessage}` }),
+					{
+						status: 500,
+						headers: { 'Content-Type': 'application/json' },
+					},
+				);
+			}
+
+			// Wait before retrying with exponential backoff (1s, 2s, 4s)
+			const delay = Math.min(1000 * Math.pow(2, attempt - 1), 4000);
+			await new Promise(resolve => setTimeout(resolve, delay));
+		}
+	}
+
+	// This should never be reached, but handle it just in case
+	const errorMessage = extractErrorMessage(lastError);
+	return new Response(JSON.stringify({ error: `Could not generate content for "${topic}". ${errorMessage}` }), {
+		status: 500,
+		headers: { 'Content-Type': 'application/json' },
+	});
+}
