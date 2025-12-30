@@ -22,7 +22,21 @@ export async function GET(request: NextRequest) {
 	}
 
 	const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-	const prompt = `Provide a concise, single-paragraph encyclopedia-style definition for the term: "${topic}". Be informative and neutral. Do not use markdown, titles, or any special formatting. Respond with only the text of the definition itself.`;
+	const prompt = `For the word "${topic}", provide a comprehensive response in the following JSON format:
+
+{
+  "definition": "A concise, single-paragraph encyclopedia-style definition. Be informative, neutral, and clear. Explain what the term means, its origin if relevant, and its significance or usage.",
+  "pronunciation": "Phonetic pronunciation in IPA format (International Phonetic Alphabet) or simple phonetic spelling that's easy to read. For example: /ˈwɜrd/ or 'wurd'",
+  "sampleUsage": "A natural, common sentence that demonstrates how the word is typically used in everyday language. Make it practical and relatable."
+}
+
+CRITICAL REQUIREMENTS:
+- Return ONLY valid JSON, no markdown code blocks, no explanations before or after
+- The JSON must start with "{" and end with "}"
+- All three fields (definition, pronunciation, sampleUsage) are required
+- Do not use markdown formatting in any field
+- Keep the definition informative but concise (2-4 sentences)
+- The sampleUsage should be a complete, natural sentence`;
 
 	/**
 	 * Extracts a user-friendly error message from the error object.
