@@ -118,11 +118,34 @@ CRITICAL REQUIREMENTS:
 				throw new Error('Invalid or missing definition in response');
 			}
 
-			// Temporary: return definition as plain text (streaming will be added in next commit)
-			return new Response(parsedData.definition, {
+			// Stream the response as chunks for progressive rendering
+			const encoder = new TextEncoder();
+			const stream = new ReadableStream({
+				async start(controller) {
+					try {
+						// Stream definition first
+						const definition = parsedData.definition;
+						for (let i = 0; i < definition.length; i += 10) {
+							controller.enqueue(encoder.encode(definition.slice(i, i + 10)));
+							await new Promise(resolve => setTimeout(resolve, 20)); // Small delay for streaming effect
+						}
+						controller.close();
+					} catch (error) {
+						console.error('Error streaming definition:', error);
+						const errorMessage = extractErrorMessage(error);
+						controller.enqueue(
+							encoder.encode(`Error: Could not generate content for "${topic}". ${errorMessage}`),
+						);
+						controller.close();
+					}
+				},
+			});
+
+			return new Response(stream, {
 				headers: {
 					'Content-Type': 'text/plain; charset=utf-8',
 					'Cache-Control': 'no-cache',
+					Connection: 'keep-alive',
 				},
 			});
 		} catch (error) {
