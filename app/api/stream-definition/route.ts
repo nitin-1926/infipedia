@@ -85,40 +85,44 @@ CRITICAL REQUIREMENTS:
 
 	for (let attempt = 1; attempt <= maxRetries; attempt++) {
 		try {
-			const response = await ai.models.generateContentStream({
+			const response = await ai.models.generateContent({
 				model: TEXT_MODEL_NAME,
 				contents: prompt,
 				config: {
+					responseMimeType: 'application/json',
 					thinkingConfig: { thinkingBudget: 0 },
 				},
 			});
 
-			const encoder = new TextEncoder();
-			const stream = new ReadableStream({
-				async start(controller) {
-					try {
-						for await (const chunk of response) {
-							if (chunk.text) {
-								controller.enqueue(encoder.encode(chunk.text));
-							}
-						}
-						controller.close();
-					} catch (error) {
-						console.error('Error streaming from Gemini:', error);
-						const errorMessage = extractErrorMessage(error);
-						controller.enqueue(
-							encoder.encode(`Error: Could not generate content for "${topic}". ${errorMessage}`),
-						);
-						controller.close();
-					}
-				},
-			});
+			let jsonStr = response?.text?.trim();
+			if (!jsonStr) {
+				throw new Error('No response text found');
+			}
 
-			return new Response(stream, {
+			// Remove any markdown code fences if present
+			const fenceRegex = /^```(?:json)?\s*[\r\n]?([\s\S]*?)[\r\n]?\s*```$/;
+			const match = jsonStr.match(fenceRegex);
+			if (match && match[1]) {
+				jsonStr = match[1].trim();
+			}
+
+			// Ensure the string starts with { and ends with }
+			if (!jsonStr.startsWith('{') || !jsonStr.endsWith('}')) {
+				throw new Error('Response is not a valid JSON object');
+			}
+
+			const parsedData = JSON.parse(jsonStr);
+
+			// Validate required fields
+			if (!parsedData.definition || typeof parsedData.definition !== 'string') {
+				throw new Error('Invalid or missing definition in response');
+			}
+
+			// Temporary: return definition as plain text (streaming will be added in next commit)
+			return new Response(parsedData.definition, {
 				headers: {
 					'Content-Type': 'text/plain; charset=utf-8',
 					'Cache-Control': 'no-cache',
-					Connection: 'keep-alive',
 				},
 			});
 		} catch (error) {
