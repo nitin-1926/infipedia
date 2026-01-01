@@ -1,3 +1,10 @@
+import type { WordDefinition } from './types';
+
+export interface StreamDefinitionResult {
+	content: string;
+	wordData: WordDefinition | null;
+}
+
 /**
  * Streams a definition for a given topic from the Gemini API.
  * This function fetches from the API route that handles streaming.
@@ -37,4 +44,29 @@ export async function* streamDefinition(topic: string): AsyncGenerator<string, v
 	} finally {
 		reader.releaseLock();
 	}
+}
+
+/**
+ * Fetches the full word definition data including pronunciation and sample usage.
+ * @param topic The word or term to define.
+ * @returns A promise that resolves to WordDefinition or null.
+ */
+export async function fetchWordData(topic: string): Promise<WordDefinition | null> {
+	const response = await fetch(`/api/stream-definition?topic=${encodeURIComponent(topic)}`);
+
+	if (!response.ok) {
+		return null;
+	}
+
+	// Extract full word data from header
+	const wordDataHeader = response.headers.get('X-Word-Data');
+	if (wordDataHeader) {
+		try {
+			return JSON.parse(decodeURIComponent(wordDataHeader)) as WordDefinition;
+		} catch (e) {
+			console.error('Failed to parse word data header:', e);
+		}
+	}
+
+	return null;
 }
