@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import type { WordDefinition } from '@/lib/types';
 
 interface ContentDisplayProps {
 	content: string;
 	isLoading: boolean;
 	onWordClick: (word: string) => void;
+	wordData: WordDefinition | null;
+	currentTopic: string;
 }
 
 const InteractiveContent: React.FC<{
@@ -116,16 +119,28 @@ const SampleUsageDisplay: React.FC<{ sampleUsage: string }> = ({ sampleUsage }) 
 	);
 };
 
-const ContentDisplay: React.FC<ContentDisplayProps> = ({ content, isLoading, onWordClick }) => {
-	if (isLoading) {
-		return <StreamingContent content={content} />;
-	}
+const ContentDisplay: React.FC<ContentDisplayProps> = ({ content, isLoading, onWordClick, wordData, currentTopic }) => {
+	return (
+		<div>
+			{wordData?.pronunciation && (
+				<div className="mb-4 pb-4 border-b border-border">
+					<PronunciationDisplay pronunciation={wordData.pronunciation} word={currentTopic} />
+				</div>
+			)}
 
-	if (content) {
-		return <InteractiveContent content={content} onWordClick={onWordClick} />;
-	}
+			{wordData?.sampleUsage && !isLoading && (
+				<div className="mb-4">
+					<SampleUsageDisplay sampleUsage={wordData.sampleUsage} />
+				</div>
+			)}
 
-	return null;
+			{isLoading ? (
+				<StreamingContent content={content} />
+			) : content ? (
+				<InteractiveContent content={content} onWordClick={onWordClick} />
+			) : null}
+		</div>
+	);
 };
 
 export default ContentDisplay;

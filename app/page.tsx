@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { streamDefinition } from '@/lib/api';
+import { fetchWordData, streamDefinition } from '@/lib/api';
 import { generateAsciiArt } from '@/app/actions/gemini';
 import ContentDisplay from '@/components/ContentDisplay';
 import Header from '@/components/Header';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import AsciiArt from '@/components/AsciiArt';
 import { UNIQUE_WORDS } from '@/lib/constants';
-import type { AsciiArtData } from '@/lib/types';
+import type { AsciiArtData, WordDefinition } from '@/lib/types';
 
 /**
  * Creates a simple ASCII art bounding box as a fallback.
@@ -33,6 +33,7 @@ const HomePage: React.FC = () => {
 	const [error, setError] = useState<string | null>(null);
 	const [asciiArt, setAsciiArt] = useState<AsciiArtData | null>(null);
 	const [generationTime, setGenerationTime] = useState<number | null>(null);
+	const [wordData, setWordData] = useState<WordDefinition | null>(null);
 
 	useEffect(() => {
 		if (!currentTopic) return;
@@ -45,6 +46,7 @@ const HomePage: React.FC = () => {
 			setContent('');
 			setAsciiArt(null);
 			setGenerationTime(null);
+			setWordData(null);
 			const startTime = performance.now();
 
 			// Generate ASCII art without blocking the definition
@@ -64,6 +66,9 @@ const HomePage: React.FC = () => {
 
 			let accumulatedContent = '';
 			try {
+				// Fetch word data in parallel
+				const wordDataPromise = fetchWordData(currentTopic);
+
 				for await (const chunk of streamDefinition(currentTopic)) {
 					if (isCancelled) break;
 
@@ -75,6 +80,14 @@ const HomePage: React.FC = () => {
 					accumulatedContent += chunk;
 					if (!isCancelled) {
 						setContent(accumulatedContent);
+					}
+				}
+
+				// Set word data after streaming completes
+				if (!isCancelled) {
+					const finalWordData = await wordDataPromise;
+					if (finalWordData) {
+						setWordData(finalWordData);
 					}
 				}
 			} catch (e: unknown) {
@@ -186,7 +199,13 @@ const HomePage: React.FC = () => {
 						{isLoading && content.length === 0 && !error && <LoadingSkeleton />}
 
 						{content.length > 0 && !error && (
-							<ContentDisplay content={content} isLoading={isLoading} onWordClick={handleWordClick} />
+							<ContentDisplay
+								content={content}
+								isLoading={isLoading}
+								onWordClick={handleWordClick}
+								wordData={wordData}
+								currentTopic={currentTopic}
+							/>
 						)}
 
 						{!isLoading && !error && content.length === 0 && (
