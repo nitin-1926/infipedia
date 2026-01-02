@@ -107,6 +107,15 @@ const PronunciationDisplay: React.FC<{
 	);
 };
 
+const SampleUsageDisplay: React.FC<{ sampleUsage: string }> = ({ sampleUsage }) => {
+	return (
+		<div className="py-4 border-b border-border">
+			<p className="text-muted-foreground text-sm mb-2 font-medium">Usage</p>
+			<p className="text-base italic leading-relaxed">&quot;{sampleUsage}&quot;</p>
+		</div>
+	);
+};
+
 const ContentDisplay: React.FC<ContentDisplayProps> = ({ content, isLoading, onWordClick }) => {
 	if (isLoading) {
 		return <StreamingContent content={content} />;
