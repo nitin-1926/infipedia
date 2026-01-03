@@ -27,13 +27,28 @@ const createFallbackArt = (topic: string): AsciiArtData => {
 };
 
 const HomePage: React.FC = () => {
-	const [currentTopic, setCurrentTopic] = useState<string>('Hypertext');
+	// Initialize with empty string to avoid hydration mismatch
+	// Will be set to a random word on client side only
+	const [currentTopic, setCurrentTopic] = useState<string>('');
+	const [isInitialized, setIsInitialized] = useState<boolean>(false);
 	const [content, setContent] = useState<string>('');
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
 	const [asciiArt, setAsciiArt] = useState<AsciiArtData | null>(null);
 	const [generationTime, setGenerationTime] = useState<number | null>(null);
 	const [wordData, setWordData] = useState<WordDefinition | null>(null);
+
+	// Initialize with random word on client side only (fixes hydration error)
+	useEffect(() => {
+		if (!isInitialized) {
+			const getRandomWord = () => {
+				const randomIndex = Math.floor(Math.random() * UNIQUE_WORDS.length);
+				return UNIQUE_WORDS[randomIndex];
+			};
+			setCurrentTopic(getRandomWord());
+			setIsInitialized(true);
+		}
+	}, [isInitialized]);
 
 	useEffect(() => {
 		if (!currentTopic) return;
@@ -181,13 +196,15 @@ const HomePage: React.FC = () => {
 			<Header onSearch={handleSearch} onRandom={handleRandom} isLoading={isLoading} />
 
 			<div className="pt-20">
-				<header className="text-center mb-8">
-					<AsciiArt artData={asciiArt} topic={currentTopic} />
-				</header>
+				{currentTopic && (
+					<header className="text-center mb-8">
+						<AsciiArt artData={asciiArt} topic={currentTopic} />
+					</header>
+				)}
 
 				<main className="max-w-4xl mx-auto px-4 pb-24">
 					<div>
-						<h2 className="text-2xl md:text-3xl mb-8 capitalize">{currentTopic}</h2>
+						{currentTopic && <h2 className="text-2xl md:text-3xl mb-8 capitalize">{currentTopic}</h2>}
 
 						{error && (
 							<div className="border border-destructive p-4 rounded-lg bg-destructive/10 text-destructive">
