@@ -46,22 +46,33 @@ export async function generateAsciiArt(topic: string): Promise<AsciiArtData> {
 
 	const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
-	const artPromptPart = `1. "art": meta ASCII visualization of the word "${topic}":
-  - Palette: │─┌┐└┘├┤┬┴┼►◄▲▼○●◐◑░▒▓█▀▄■□▪▫★☆♦♠♣♥⟨⟩/\\_|
-  - Shape mirrors concept - make the visual form embody the word's essence
-  - Examples: 
-    * "explosion" → radiating lines from center
-    * "hierarchy" → pyramid structure
-    * "flow" → curved directional lines
-  - Return as single string with \n for line breaks`;
+	const artPromptPart = `1. "art": Create a clean, visually striking ASCII art representation of the word "${topic}":
+  - Use ONLY these characters: │─┌┐└┘├┤┬┴┼►◄▲▼○●◐◑░▒▓█▀▄■□▪▫★☆♦♠♣♥⟨⟩/\\_|
+  - The visual form must directly represent or symbolize the meaning/essence of "${topic}"
+  - Keep it compact (maximum 10-15 lines tall, reasonable width)
+  - Ensure the art is readable and aesthetically pleasing
+  - Use consistent spacing and alignment
+  - Examples:
+    * "explosion" → radiating lines expanding outward from a center point
+    * "hierarchy" → layered pyramid or stepped structure
+    * "flow" → smooth curved lines suggesting movement
+    * "balance" → symmetrical structure with equal weight on both sides
+  - Return as a single string with \\n for line breaks
+  - Do NOT include any explanatory text, only the ASCII art itself`;
 
 	const keysDescription = `one key: "art"`;
 	const promptBody = artPromptPart;
 
-	const prompt = `For "${topic}", create a JSON object with ${keysDescription}.
+	const prompt = `You are an ASCII art generator. For the word "${topic}", generate a JSON object with ${keysDescription}.
+
 ${promptBody}
 
-Return ONLY the raw JSON object, no additional text. The response must start with "{" and end with "}" and contain only the art property.`;
+CRITICAL REQUIREMENTS:
+- Return ONLY valid JSON, no markdown code blocks, no explanations
+- The JSON must start with "{" and end with "}"
+- The "art" property must contain the ASCII art as a string with \\n for newlines
+- Ensure the art is creative but readable
+- The art should visually represent the concept "${topic}"`;
 
 	const maxRetries = 1;
 	let lastError: Error | null = null;
