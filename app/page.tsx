@@ -179,16 +179,16 @@ const HomePage: React.FC = () => {
 		setError(null);
 		setContent('');
 		setAsciiArt(null);
+		setWordData(null);
 
-		const randomIndex = Math.floor(Math.random() * UNIQUE_WORDS.length);
-		const randomWord = UNIQUE_WORDS[randomIndex];
+		// Always pick a different word
+		let randomWord: string;
+		do {
+			const randomIndex = Math.floor(Math.random() * UNIQUE_WORDS.length);
+			randomWord = UNIQUE_WORDS[randomIndex];
+		} while (randomWord.toLowerCase() === currentTopic.toLowerCase() && UNIQUE_WORDS.length > 1);
 
-		if (randomWord.toLowerCase() === currentTopic.toLowerCase()) {
-			const nextIndex = (randomIndex + 1) % UNIQUE_WORDS.length;
-			setCurrentTopic(UNIQUE_WORDS[nextIndex]);
-		} else {
-			setCurrentTopic(randomWord);
-		}
+		setCurrentTopic(randomWord);
 	}, [currentTopic]);
 
 	return (
