@@ -233,7 +233,7 @@ const HomePage: React.FC = () => {
 					</div>
 				</main>
 
-				<footer className="fixed bottom-0 left-0 right-0 bg-background border-t border-border py-4">
+				<footer className="fixed bottom-0 left-0 right-0 bg-background border-t border-border py-4 px-4">
 					<p className="text-center text-sm text-muted-foreground m-0">
 						Infipedia by{' '}
 						<a
