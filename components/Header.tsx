@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Shuffle } from 'lucide-react';
 
 interface HeaderProps {
 	onSearch: (query: string) => void;
@@ -36,9 +37,10 @@ const Header: React.FC<HeaderProps> = ({ onSearch, onRandom, isLoading }) => {
 				</form>
 				<button
 					onClick={onRandom}
-					className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+					className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
 					disabled={isLoading}
 				>
+					<Shuffle size={18} />
 					Random
 				</button>
 			</div>
